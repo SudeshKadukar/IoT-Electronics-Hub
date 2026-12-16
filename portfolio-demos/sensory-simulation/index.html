@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AI Sensory Simulation</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#182c40;font:16px/1.5 system-ui,sans-serif}main{max-width:980px;margin:auto;padding:28px 18px 48px}header{margin-bottom:22px}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.15;margin:6px 0 8px}h2{font-size:21px;margin:0 0 12px}p{margin:0 0 12px}.tag{font-size:12px;font-weight:750;letter-spacing:.12em;color:#28658b;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px}.card{background:white;border:1px solid #d7e1eb;border-radius:16px;padding:18px;box-shadow:0 4px 16px #19354d0a}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.spread{justify-content:space-between}input,select,button{font:inherit}select{border:1px solid #b9c9d8;border-radius:8px;padding:8px;background:white;color:inherit}
+input[type=range]{width:100%;accent-color:#17638c}button{border:0;border-radius:9px;padding:9px 13px;background:#17638c;color:white;font-weight:650;cursor:pointer}
+button.secondary{background:#e5edf4;color:#234259}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #ef9c37;outline-offset:2px}
+.muted,footer{color:#526b80;font-size:14px}.metric{font-size:30px;font-weight:750;letter-spacing:-.04em}.pill{background:#e4eff6;border-radius:20px;padding:3px 9px;font-size:13px}
+.bar{height:10px;background:#e1e9f0;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:#267aa4}
+label{font-weight:600}footer{margin-top:20px}ul{padding-left:20px}li{margin:5px 0}
+</style></head><body><main><header><div class="tag">Portfolio demo</div><h1>AI Sensory Simulation</h1><p class="muted">Explore a simple nearest-profile classifier using synthetic sensor readings.</p></header><div class="grid"><section class="card"><h2>Simulated sensor input</h2><label for="preset">Reference preset</label> <select id="preset"></select><div id="sliders" style="margin-top:12px"></div></section>
+<section class="card"><h2>Closest profile</h2><div class="metric" id="result" role="status"></div><p class="muted" id="distance"></p><h2>Profile distances</h2><div id="ranking"></div></section></div>
+<p class="muted" style="margin-top:16px">All profiles and readings are synthetic. The demo compares numeric vectors using root mean squared distance. It does not measure or reproduce real smells or flavours.</p><footer>Runs locally in your browser. No data is sent to a server.</footer></main><script>function sensoryProfiles(){
+  return [
+    {name:"Citrus-like",values:[78,35,86,72]},
+    {name:"Floral-like",values:[92,68,25,58]},
+    {name:"Roasted-like",values:[65,30,20,83]},
+    {name:"Neutral-like",values:[14,18,12,20]}
+  ];
+}
+function matchProfile(values,profiles){
+  if(values.length!==4||values.some(v=>!Number.isFinite(v)||v<0||v>100))throw Error("Invalid sensor values");
+  return profiles.map(p=>({name:p.name,distance:Math.sqrt(p.values.reduce((s,v,i)=>s+(v-values[i])**2,0)/4)})).sort((a,b)=>a.distance-b.distance);
+}
+(function sensoryBoot(){
+  const profiles=sensoryProfiles(),labels=["Aroma","Sweetness","Acidity","Intensity"],el=id=>document.getElementById(id);
+  const wrap=el("sliders");
+  labels.forEach((name,i)=>{
+    const box=document.createElement("div"),row=document.createElement("div"),label=document.createElement("label"),value=document.createElement("span"),input=document.createElement("input");
+    row.className="row spread";label.htmlFor="sensor-"+i;label.textContent=name;value.id="value-"+i;
+    input.type="range";input.min="0";input.max="100";input.id="sensor-"+i;input.oninput=render;
+    row.append(label,value);box.append(row,input);wrap.append(box);
+  });
+  profiles.forEach((p,i)=>{const o=document.createElement("option");o.value=i;o.textContent=p.name;el("preset").append(o);});
+  function render(){
+    const v=labels.map((_,i)=>Number(el("sensor-"+i).value));
+    v.forEach((n,i)=>el("value-"+i).textContent=n);
+    const ranks=matchProfile(v,profiles);
+    el("result").textContent=ranks[0].name;el("distance").textContent="Nearest profile distance: "+ranks[0].distance.toFixed(1);
+    const list=el("ranking");list.replaceChildren();
+    ranks.forEach(r=>{
+      const box=document.createElement("div"),row=document.createElement("div"),bar=document.createElement("div"),fill=document.createElement("i");
+      row.className="row spread";row.textContent=r.name;const num=document.createElement("span");num.textContent=r.distance.toFixed(1);row.append(num);
+      bar.className="bar";fill.style.width=Math.min(100,r.distance)+"%";bar.append(fill);box.append(row,bar);box.style.marginBottom="12px";list.append(box);
+    });
+  }
+  function preset(){profiles[Number(el("preset").value)].values.forEach((v,i)=>el("sensor-"+i).value=v);render();}
+  el("preset").onchange=preset;preset();
+})();</script></body></html>
