@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>School Bus Seat Allocation</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#182c40;font:16px/1.5 system-ui,sans-serif}main{max-width:980px;margin:auto;padding:28px 18px 48px}header{margin-bottom:22px}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.15;margin:6px 0 8px}h2{font-size:21px;margin:0 0 12px}p{margin:0 0 12px}.tag{font-size:12px;font-weight:750;letter-spacing:.12em;color:#28658b;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px}.card{background:white;border:1px solid #d7e1eb;border-radius:16px;padding:18px;box-shadow:0 4px 16px #19354d0a}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.spread{justify-content:space-between}button{font:inherit;border:0;border-radius:9px;padding:8px 12px;background:#17638c;color:white;font-weight:650;cursor:pointer}
+button.secondary{background:#e5edf4;color:#234259}button:disabled{opacity:.5;cursor:default}button:focus-visible{outline:3px solid #ef9c37;outline-offset:2px}
+.muted,footer{color:#526b80;font-size:14px}.pill{background:#e4eff6;border-radius:20px;padding:3px 9px;font-size:13px}
+.seat{border:1px solid #c6d6e4;border-radius:12px;padding:12px;background:#f5f8fb}.seat strong{display:block}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid #e0e7ee}
+footer{margin-top:20px}ul{padding-left:20px}li{margin:5px 0}
+</style></head><body><main><header><div class="tag">Portfolio demo</div><h1>School Bus Seat Allocation</h1><p class="muted">A simulation of registration, boarding and automatic vacant-seat reallocation.</p></header><section class="card"><div class="row spread"><h2>Seat status</h2><div class="row"><button id="example">Run example</button><button id="reset" class="secondary">Reset</button></div></div>
+<p id="summary" class="muted" role="status"></p><div id="seats" class="grid"></div></section>
+<section class="card" style="margin-top:16px"><h2>Student simulator</h2><table><thead><tr><th>ID</th><th>Status</th><th>Seat</th><th>Action</th></tr></thead><tbody id="students"></tbody></table></section>
+<section class="card" style="margin-top:16px"><h2>Event log</h2><ul id="events"></ul></section>
+<p class="muted" style="margin-top:12px">Four seats and six synthetic IDs. Register, board and exit students to see waiting-list reallocation. RFID and physical sensors are simulated.</p><footer>Runs locally in your browser. No data is sent to a server.</footer></main><script>function seatInit(){
+  return {seats:[null,null,null,null],students:Array.from({length:6},(_,i)=>({id:"STU-"+String(i+1).padStart(2,"0"),status:"new",seat:null})),waiting:[],events:[]};
+}
+function seatAction(s,id,action){
+  const student=s.students.find(x=>x.id===id);if(!student)return false;
+  function log(message){s.events.unshift(message);s.events=s.events.slice(0,12);}
+  function assign(p){const n=s.seats.indexOf(null);if(n<0)return false;s.seats[n]=p.id;p.seat=n;p.status="reserved";log(p.id+" assigned seat "+(n+1));return true;}
+  function release(p){if(p.seat!==null)s.seats[p.seat]=null;p.seat=null;
+    while(s.waiting.length&&s.seats.includes(null)){const nextId=s.waiting.shift();const next=s.students.find(x=>x.id===nextId);if(next&&next.status==="waiting")assign(next);}
+  }
+  if(action==="register"&&student.status==="new"){
+    if(!assign(student)){student.status="waiting";s.waiting.push(id);log(id+" added to waiting list");}return true;
+  }
+  if(action==="board"&&student.status==="reserved"){student.status="onboard";log(id+" boarded");return true;}
+  if(action==="exit"&&student.status==="onboard"){student.status="exited";log(id+" exited");release(student);return true;}
+  if(action==="cancel"&&["reserved","waiting"].includes(student.status)){
+    if(student.status==="waiting")s.waiting=s.waiting.filter(x=>x!==id);
+    student.status="cancelled";log(id+" cancelled");release(student);return true;
+  }
+  return false;
+}
+(function seatBoot(){
+  let state=seatInit();const el=id=>document.getElementById(id);
+  const labels={new:"Not registered",waiting:"Waiting",reserved:"Reserved",onboard:"On board",exited:"Exited",cancelled:"Cancelled"};
+  function render(){
+    const seats=el("seats");seats.replaceChildren();
+    state.seats.forEach((id,i)=>{const box=document.createElement("div");box.className="seat";const title=document.createElement("strong");title.textContent="Seat "+(i+1);const text=document.createElement("span");text.textContent=id?(id+" · "+labels[state.students.find(s=>s.id===id).status]):"Available";box.append(title,text);seats.append(box);});
+    el("summary").textContent=state.seats.filter(Boolean).length+" / "+state.seats.length+" reserved or occupied · "+state.waiting.length+" waiting";
+    const body=el("students");body.replaceChildren();
+    state.students.forEach(s=>{
+      const tr=document.createElement("tr");[s.id,labels[s.status],s.seat===null?"—":String(s.seat+1)].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});
+      const td=document.createElement("td");const actions=s.status==="new"?["register"]:s.status==="reserved"?["board","cancel"]:s.status==="onboard"?["exit"]:s.status==="waiting"?["cancel"]:[];
+      actions.forEach(a=>{const b=document.createElement("button");b.textContent=a[0].toUpperCase()+a.slice(1);b.className="secondary";b.style.margin="2px";b.onclick=()=>{seatAction(state,s.id,a);render();};td.append(b);});
+      tr.append(td);body.append(tr);
+    });
+    const log=el("events");log.replaceChildren();state.events.forEach(e=>{const li=document.createElement("li");li.textContent=e;log.append(li);});
+  }
+  el("reset").onclick=()=>{state=seatInit();render();};
+  el("example").onclick=()=>{state=seatInit();state.students.forEach(s=>seatAction(state,s.id,"register"));seatAction(state,"STU-01","board");seatAction(state,"STU-01","exit");render();};
+  render();
+})();</script></body></html>
